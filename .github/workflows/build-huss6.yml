@@ -1,0 +1,21 @@
+
+name: HUSS 6 IPA Build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build HUSS 6
+        run: bash create-project.sh
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: HUSS6-IPA
+          path: HUSS6.ipa
