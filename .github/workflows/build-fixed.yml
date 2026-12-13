@@ -1,5 +1,5 @@
 
-name: HUSS 6 Fixed Build
+name: HUSS 6 - iOS 6 Style
 
 on:
   workflow_dispatch:
@@ -38,10 +38,11 @@ jobs:
                   SWIFT_VERSION: "5.0"
           EOF
 
-      - name: Create Swift files
+      - name: Create app
         run: |
           cat > HUSS6/HUSS6App.swift <<'EOF'
           import SwiftUI
+
           @main
           struct HUSS6App: App {
               var body: some Scene {
@@ -51,46 +52,246 @@ jobs:
               }
           }
           EOF
+
           cat > HUSS6/ContentView.swift <<'EOF'
           import SwiftUI
+
+          struct RetroApp: Identifiable {
+              let name: String
+              let symbol: String
+              let color: Color
+              var id: String { name }
+          }
+
           struct ContentView: View {
-              let apps: [(String, String, Color)] = [
-                  ("Телефон", "phone.fill", .green),
-                  ("Сообщения", "message.fill", .green),
-                  ("Safari", "safari.fill", .blue),
-                  ("Музыка", "music.note", .red),
-                  ("Фото", "photo.fill", .orange),
-                  ("Камера", "camera.fill", .gray),
-                  ("Настройки", "gearshape.fill", .gray),
-                  ("Часы", "clock.fill", .black),
-                  ("Календарь", "calendar", .red),
-                  ("Заметки", "note.text", .yellow),
-                  ("Погода", "cloud.sun.fill", .blue),
-                  ("Карты", "map.fill", .green)
+              @State private var selected: RetroApp? = nil
+
+              let apps: [RetroApp] = [
+                  RetroApp(name: "Сообщения", symbol: "message.fill", color: .green),
+                  RetroApp(name: "Календарь", symbol: "calendar", color: .red),
+                  RetroApp(name: "Фото", symbol: "photo", color: .white),
+                  RetroApp(name: "Камера", symbol: "camera.fill", color: .gray),
+                  RetroApp(name: "Погода", symbol: "cloud.sun.fill", color: .cyan),
+                  RetroApp(name: "Часы", symbol: "clock.fill", color: .black),
+                  RetroApp(name: "Карты", symbol: "map.fill", color: .green),
+                  RetroApp(name: "Видео", symbol: "play.rectangle.fill", color: .black),
+                  RetroApp(name: "Заметки", symbol: "note.text", color: .yellow),
+                  RetroApp(name: "Напоминания", symbol: "checklist", color: .white),
+                  RetroApp(name: "Настройки", symbol: "gearshape.fill", color: .gray),
+                  RetroApp(name: "App Store", symbol: "a", color: .blue)
               ]
+
+              let dock: [RetroApp] = [
+                  RetroApp(name: "Телефон", symbol: "phone.fill", color: .green),
+                  RetroApp(name: "Почта", symbol: "envelope.fill", color: .blue),
+                  RetroApp(name: "Safari", symbol: "safari.fill", color: .blue),
+                  RetroApp(name: "Музыка", symbol: "music.note", color: .red)
+              ]
+
               var body: some View {
                   ZStack {
-                      LinearGradient(
-                          colors: [Color(red: 0.1, green: 0.5, blue: 0.8), Color(red: 0, green: 0.2, blue: 0.5)],
-                          startPoint: .top, endPoint: .bottom
-                      ).ignoresSafeArea()
-                      VStack(spacing: 30) {
-                          Text("HUSS 6").font(.system(size: 28, weight: .bold)).foregroundColor(.white)
-                          LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 28) {
-                              ForEach(apps.indices, id: \.self) { index in
-                                  VStack(spacing: 6) {
-                                      Image(systemName: apps[index].1)
-                                          .font(.system(size: 29))
-                                          .foregroundColor(.white)
-                                          .frame(width: 62, height: 62)
-                                          .background(apps[index].2)
-                                          .clipShape(RoundedRectangle(cornerRadius: 14))
-                                      Text(apps[index].0).font(.system(size: 11)).foregroundColor(.white)
+                      wallpaper
+
+                      VStack(spacing: 0) {
+                          statusBar
+
+                          Text("HUSS 6")
+                              .font(.system(size: 17, weight: .semibold))
+                              .foregroundColor(.white)
+                              .shadow(color: .black.opacity(0.5), radius: 2)
+                              .padding(.top, 8)
+                              .padding(.bottom, 22)
+
+                          LazyVGrid(
+                              columns: Array(repeating: GridItem(.flexible()), count: 4),
+                              spacing: 22
+                          ) {
+                              ForEach(apps) { app in
+                                  Button {
+                                      selected = app
+                                  } label: {
+                                      VStack(spacing: 5) {
+                                          RetroIcon(app: app)
+                                          Text(app.name)
+                                              .font(.system(size: 11))
+                                              .foregroundColor(.white)
+                                              .shadow(color: .black, radius: 2)
+                                              .lineLimit(1)
+                                              .minimumScaleFactor(0.7)
+                                      }
                                   }
+                                  .buttonStyle(.plain)
                               }
                           }
+                          .padding(.horizontal, 12)
+
                           Spacer()
-                      }.padding(.top, 25).padding(.horizontal, 20)
+
+                          HStack(spacing: 25) {
+                              Circle().fill(.white).frame(width: 6, height: 6)
+                              Circle().fill(.white.opacity(0.45)).frame(width: 6, height: 6)
+                          }
+                          .padding(.bottom, 12)
+
+                          HStack(spacing: 18) {
+                              ForEach(dock) { app in
+                                  Button {
+                                      selected = app
+                                  } label: {
+                                      RetroIcon(app: app)
+                                  }
+                                  .buttonStyle(.plain)
+                              }
+                          }
+                          .frame(maxWidth: .infinity)
+                          .padding(.vertical, 12)
+                          .background(.black.opacity(0.24))
+                          .clipShape(RoundedRectangle(cornerRadius: 22))
+                          .padding(.horizontal, 10)
+                          .padding(.bottom, 8)
+                      }
+                  }
+                  .ignoresSafeArea()
+                  .sheet(item: $selected) { app in
+                      AppScreen(app: app)
+                  }
+              }
+
+              var wallpaper: some View {
+                  GeometryReader { geo in
+                      ZStack {
+                          LinearGradient(
+                              colors: [
+                                  Color(red: 0.02, green: 0.67, blue: 0.91),
+                                  Color(red: 0.02, green: 0.35, blue: 0.72),
+                                  Color(red: 0.01, green: 0.12, blue: 0.39)
+                              ],
+                              startPoint: .topLeading,
+                              endPoint: .bottomTrailing
+                          )
+
+                          ForEach(0..<18, id: \.self) { i in
+                              Circle()
+                                  .fill(
+                                      RadialGradient(
+                                          colors: [.white.opacity(0.38), .white.opacity(0.02)],
+                                          center: .topLeading,
+                                          startRadius: 1,
+                                          endRadius: 45
+                                      )
+                                  )
+                                  .frame(width: CGFloat(35 + (i % 4) * 18))
+                                  .position(
+                                      x: CGFloat((i * 83) % Int(geo.size.width)),
+                                      y: CGFloat((i * 127) % Int(geo.size.height))
+                                  )
+                          }
+                      }
+                  }
+                  .ignoresSafeArea()
+              }
+
+              var statusBar: some View {
+                  HStack {
+                      Text("●●●●")
+                      Spacer()
+                      Text("13:37")
+                          .fontWeight(.semibold)
+                      Spacer()
+                      Image(systemName: "battery.100")
+                  }
+                  .font(.system(size: 12))
+                  .foregroundColor(.white)
+                  .padding(.horizontal, 18)
+                  .padding(.top, 8)
+              }
+          }
+
+          struct RetroIcon: View {
+              let app: RetroApp
+
+              var body: some View {
+                  ZStack {
+                      RoundedRectangle(cornerRadius: 14)
+                          .fill(
+                              LinearGradient(
+                                  colors: [
+                                      app.color.opacity(0.75),
+                                      app.color,
+                                      app.color.opacity(0.8)
+                                  ],
+                                  startPoint: .top,
+                                  endPoint: .bottom
+                              )
+                          )
+
+                      RoundedRectangle(cornerRadius: 14)
+                          .stroke(.white.opacity(0.75), lineWidth: 1)
+
+                      VStack {
+                          RoundedRectangle(cornerRadius: 12)
+                              .fill(.white.opacity(0.22))
+                              .frame(height: 27)
+                          Spacer()
+                      }
+                      .padding(2)
+
+                      if app.name == "App Store" {
+                          Text("A")
+                              .font(.system(size: 38, weight: .bold))
+                              .foregroundColor(.white)
+                      } else {
+                          Image(systemName: app.symbol)
+                              .font(.system(size: 31, weight: .medium))
+                              .foregroundColor(app.name == "Фото" || app.name == "Заметки" ? .black : .white)
+                      }
+                  }
+                  .frame(width: 62, height: 62)
+                  .shadow(color: .black.opacity(0.35), radius: 3, y: 3)
+              }
+          }
+
+          struct AppScreen: View {
+              let app: RetroApp
+              @Environment(\.dismiss) var dismiss
+
+              var body: some View {
+                  NavigationStack {
+                      List {
+                          if app.name == "Настройки" {
+                              Section {
+                                  Label("Авиарежим", systemImage: "airplane")
+                                  Label("Wi-Fi", systemImage: "wifi")
+                                  Label("Bluetooth", systemImage: "bluetooth")
+                                  Label("Уведомления", systemImage: "bell")
+                                  Label("Обои", systemImage: "photo")
+                                  Label("Основные", systemImage: "gear")
+                              }
+                          } else if app.name == "App Store" {
+                              Section("HUSS Store") {
+                                  Label("Популярные приложения", systemImage: "star")
+                                  Label("Категории", systemImage: "square.grid.2x2")
+                                  Label("Поиск приложений", systemImage: "magnifyingglass")
+                                  Text("Открывай приложения в официальном App Store.")
+                                  Button("Открыть App Store") {
+                                      if let url = URL(string: "https://apps.apple.com") {
+                                          UIApplication.shared.open(url)
+                                      }
+                                  }
+                              }
+                          } else {
+                              Section(app.name) {
+                                  Text("Добро пожаловать в \(app.name)")
+                                  Text("Экран в стиле iOS 6")
+                              }
+                          }
+                      }
+                      .navigationTitle(app.name)
+                      .toolbar {
+                          ToolbarItem(placement: .topBarTrailing) {
+                              Button("Готово") { dismiss() }
+                          }
+                      }
                   }
               }
           }
@@ -108,14 +309,13 @@ jobs:
             -sdk iphoneos \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
-            GENERATE_INFOPLIST_FILE=YES \
             build
 
       - name: Package IPA
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/HUSS6.app Payload/
-          /usr/bin/zip -r HUSS6.ipa Payload
+          zip -r HUSS6.ipa Payload
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
