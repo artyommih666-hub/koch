@@ -1,5 +1,5 @@
 
-name: HUSS 6.2
+name: HUSS 6.3
 
 on:
   workflow_dispatch:
@@ -37,14 +37,11 @@ jobs:
                   SWIFT_VERSION: "5.0"
           EOF
 
-      - name: Create application
+      - name: Create app
         run: |
           cat > HUSS6/HUSS6App.swift <<'EOF'
           import SwiftUI
-          import UIKit
           import WebKit
-          import PhotosUI
-          import AVFoundation
 
           @main
           struct HUSS6App: App {
@@ -60,10 +57,7 @@ jobs:
 
           cat > HUSS6/ContentView.swift <<'EOF'
           import SwiftUI
-          import UIKit
           import WebKit
-          import PhotosUI
-          import AVFoundation
 
           struct HApp: Identifiable {
               let name: String
@@ -72,10 +66,10 @@ jobs:
               var id: String { name }
           }
 
-          let originalApps: [HApp] = [
+          let apps: [HApp] = [
               HApp(name:"Сообщения",symbol:"message.fill",colors:[.green,.green]),
               HApp(name:"Календарь",symbol:"calendar",colors:[.white,.red]),
-              HApp(name:"Фото",symbol:"flower",colors:[.pink,.orange]),
+              HApp(name:"Фото",symbol:"sun.max.fill",colors:[.pink,.orange]),
               HApp(name:"Камера",symbol:"camera.fill",colors:[.gray,.black]),
               HApp(name:"Погода",symbol:"cloud.sun.fill",colors:[.cyan,.blue]),
               HApp(name:"Часы",symbol:"clock.fill",colors:[.white,.gray]),
@@ -84,7 +78,7 @@ jobs:
               HApp(name:"Заметки",symbol:"note.text",colors:[.yellow,.orange]),
               HApp(name:"Напоминания",symbol:"checkmark",colors:[.white,.gray]),
               HApp(name:"Настройки",symbol:"gearshape.fill",colors:[.gray,.black]),
-              HApp(name:"App Store",symbol:"a",colors:[.blue,.cyan]),
+              HApp(name:"HUSS Store",symbol:"bag.fill",colors:[.blue,.cyan]),
               HApp(name:"Game Center",symbol:"gamecontroller.fill",colors:[.blue,.purple]),
               HApp(name:"Компас",symbol:"location.north.fill",colors:[.black,.gray]),
               HApp(name:"Калькулятор",symbol:"plus.forwardslash.minus",colors:[.gray,.black]),
@@ -95,140 +89,155 @@ jobs:
               HApp(name:"Музыка",symbol:"music.note",colors:[.red,.purple])
           ]
 
-          let dockApps = ["Телефон","Почта","Safari","Музыка"]
-
           struct HomeScreen: View {
-              @State private var selected: String?
               @AppStorage("installedHUSSApps") private var installedData = "[]"
-              @AppStorage("wallpaperStyle") private var wallpaperStyle = 0
+              @AppStorage("wallpaperStyle") private var wallpaper = 0
+              @State private var selected: String?
+              @State private var page = 0
 
               var installed: [String] {
-                  (try? JSONDecoder().decode([String].self, from: Data(installedData.utf8))) ?? []
+                  (try? JSONDecoder().decode([String].self,from:Data(installedData.utf8))) ?? []
               }
 
-              var apps: [HApp] {
-                  originalApps + installed.filter { name in
-                      !originalApps.contains(where: { $0.name == name })
-                  }.map {
-                      HApp(name:$0,symbol:"app.fill",colors:[.blue,.purple])
+              var allApps: [HApp] {
+                  apps + installed.filter { name in
+                      !apps.contains(where:{$0.name == name})
+                  }.map { name in
+                      HApp(name:name,symbol:name == "YouTube" ? "play.rectangle.fill" : "music.note",colors:name == "YouTube" ? [.red,.red] : [.black,.pink])
+                  }
+              }
+
+              var pages: [[HApp]] {
+                  stride(from:0,to:allApps.count,by:16).map {
+                      Array(allApps[$0..<min($0+16,allApps.count)])
                   }
               }
 
               var body: some View {
                   GeometryReader { geo in
                       ZStack {
-                          Wallpaper(style: wallpaperStyle)
+                          Wallpaper(style:wallpaper)
 
-                          VStack(spacing: 0) {
+                          VStack(spacing:0) {
                               HStack {
                                   Text("●●●●  LTE")
                                   Spacer()
-                                  Text(Date.now, format: .dateTime.hour().minute())
+                                  Text(Date.now,format:.dateTime.hour().minute())
                                       .fontWeight(.bold)
                                   Spacer()
                                   Image(systemName:"battery.100")
                               }
-                              .font(.system(size:12,weight:.semibold))
+                              .font(.system(size:12,weight:.bold))
                               .foregroundColor(.white)
-                              .padding(.horizontal,20)
-                              .padding(.top,geo.safeAreaInsets.top + 8)
+                              .padding(.horizontal,22)
+                              .padding(.top,55)
 
-                              Spacer().frame(height:18)
-
-                              ScrollView(showsIndicators:false) {
-                                  LazyVGrid(
-                                      columns:Array(repeating:GridItem(.flexible()),count:4),
-                                      spacing:geo.size.height > 800 ? 19 : 12
-                                  ) {
-                                      ForEach(apps) { app in
-                                          Button {
-                                              selected = app.name
-                                          } label: {
-                                              VStack(spacing:5) {
-                                                  HIcon(app:app)
-                                                      .frame(width:min(geo.size.width * 0.175,68),
-                                                             height:min(geo.size.width * 0.175,68))
-                                                  Text(app.name)
-                                                      .font(.system(size:10.5))
-                                                      .foregroundColor(.white)
-                                                      .shadow(color:.black,radius:2)
-                                                      .lineLimit(1)
-                                                      .minimumScaleFactor(0.65)
+                              TabView(selection:$page) {
+                                  ForEach(pages.indices,id:\.self) { index in
+                                      VStack(spacing:0) {
+                                          LazyVGrid(
+                                              columns:Array(repeating:GridItem(.flexible()),count:4),
+                                              spacing:geo.size.height > 800 ? 24 : 14
+                                          ) {
+                                              ForEach(pages[index]) { app in
+                                                  Button {
+                                                      selected = app.name
+                                                  } label: {
+                                                      VStack(spacing:5) {
+                                                          HIcon(app:app)
+                                                              .frame(width:min(geo.size.width*0.175,70),
+                                                                     height:min(geo.size.width*0.175,70))
+                                                          Text(app.name)
+                                                              .font(.system(size:10.5))
+                                                              .foregroundColor(.white)
+                                                              .shadow(color:.black,radius:2)
+                                                              .lineLimit(1)
+                                                              .minimumScaleFactor(0.65)
+                                                      }
+                                                  }
+                                                  .buttonStyle(.plain)
                                               }
                                           }
-                                          .buttonStyle(.plain)
+                                          .padding(.horizontal,7)
+                                          .padding(.top,22)
+                                          Spacer()
                                       }
+                                      .tag(index)
                                   }
-                                  .padding(.horizontal,7)
-                                  .padding(.bottom,12)
                               }
+                              .tabViewStyle(.page(indexDisplayMode:.never))
 
                               HStack(spacing:7) {
-                                  Circle().fill(.white).frame(width:6,height:6)
-                                  Circle().fill(.white.opacity(0.4)).frame(width:6,height:6)
-                              }
-                              .padding(.bottom,10)
-
-                              HStack(spacing:0) {
-                                  ForEach(dockApps,id:\.self) { name in
-                                      if let app = originalApps.first(where:{$0.name == name}) {
-                                          Button { selected = name } label: {
-                                              HIcon(app:app)
-                                                  .frame(width:64,height:64)
-                                                  .frame(maxWidth:.infinity)
-                                          }
-                                          .buttonStyle(.plain)
-                                      }
+                                  ForEach(pages.indices,id:\.self) { index in
+                                      Circle()
+                                          .fill(page == index ? .white : .white.opacity(0.4))
+                                          .frame(width:6,height:6)
                                   }
                               }
+                              .padding(.bottom,12)
+
+                              HStack(spacing:0) {
+                                  dockButton("Телефон")
+                                  dockButton("Почта")
+                                  dockButton("Safari")
+                                  dockButton("Музыка")
+                              }
                               .padding(.vertical,12)
-                              .background(.white.opacity(0.20))
+                              .background(.white.opacity(0.24))
                               .clipShape(RoundedRectangle(cornerRadius:20))
                               .padding(.horizontal,10)
-                              .padding(.bottom,max(geo.safeAreaInsets.bottom,12))
+                              .padding(.bottom,30)
                           }
-                          .frame(width:geo.size.width,height:geo.size.height)
                       }
                       .frame(width:geo.size.width,height:geo.size.height)
-                      .ignoresSafeArea()
                   }
                   .ignoresSafeArea()
-                  .fullScreenCover(item: Binding(
-                      get: { selected.map { SelectedApp(name:$0) } },
-                      set: { selected = $0?.name }
+                  .fullScreenCover(item:Binding(
+                      get:{selected.map{SelectedApp(name:$0)}},
+                      set:{selected = $0?.name}
                   )) { item in
                       AppRouter(name:item.name)
                   }
               }
+
+              func dockButton(_ name:String) -> some View {
+                  let app = apps.first(where:{$0.name == name})!
+                  return Button { selected = name } label: {
+                      HIcon(app:app)
+                          .frame(width:62,height:62)
+                          .frame(maxWidth:.infinity)
+                  }
+                  .buttonStyle(.plain)
+              }
           }
 
           struct SelectedApp: Identifiable {
-              let name: String
-              var id: String { name }
+              let name:String
+              var id:String { name }
           }
 
           struct Wallpaper: View {
-              let style: Int
+              let style:Int
               var body: some View {
                   GeometryReader { geo in
                       ZStack {
                           LinearGradient(
-                              colors: style == 0
-                                  ? [Color(red:0.03,green:0.72,blue:0.96),
-                                     Color(red:0.02,green:0.40,blue:0.78),
-                                     Color(red:0.01,green:0.13,blue:0.43)]
+                              colors:style == 0
+                                  ? [Color(red:0.02,green:0.72,blue:0.97),
+                                     Color(red:0.02,green:0.38,blue:0.76),
+                                     Color(red:0.01,green:0.10,blue:0.38)]
                                   : [Color(red:0.12,green:0.20,blue:0.48),
                                      Color(red:0.35,green:0.22,blue:0.58),
                                      Color(red:0.04,green:0.08,blue:0.25)],
                               startPoint:.topLeading,endPoint:.bottomTrailing
                           )
-                          Circle().fill(.white.opacity(0.15))
-                              .frame(width:geo.size.width * 1.2)
-                              .blur(radius:30)
-                              .offset(x:100,y:-190)
-                          Circle().fill(.cyan.opacity(0.17))
-                              .frame(width:geo.size.width)
+                          Circle().fill(.white.opacity(0.17))
+                              .frame(width:geo.size.width*1.2)
                               .blur(radius:35)
+                              .offset(x:100,y:-190)
+                          Circle().fill(.cyan.opacity(0.18))
+                              .frame(width:geo.size.width)
+                              .blur(radius:40)
                               .offset(x:-100,y:180)
                       }
                       .frame(maxWidth:.infinity,maxHeight:.infinity)
@@ -238,63 +247,65 @@ jobs:
           }
 
           struct HIcon: View {
-              let app: HApp
+              let app:HApp
               var body: some View {
                   ZStack {
-                      RoundedRectangle(cornerRadius:14)
+                      RoundedRectangle(cornerRadius:15)
                           .fill(LinearGradient(colors:app.colors,
                                                startPoint:.topLeading,
                                                endPoint:.bottomTrailing))
-                      RoundedRectangle(cornerRadius:13)
-                          .fill(LinearGradient(colors:[.white.opacity(0.55),.white.opacity(0.02)],
+                      RoundedRectangle(cornerRadius:14)
+                          .fill(LinearGradient(colors:[.white.opacity(0.65),.white.opacity(0.02)],
                                                startPoint:.top,endPoint:.center))
                           .padding(1)
                       Image(systemName:app.symbol)
-                          .font(.system(size:30,weight:.medium))
+                          .font(.system(size:31,weight:.medium))
                           .foregroundColor(app.name == "Календарь" || app.name == "Заметки" ? .black : .white)
-                          .shadow(color:.black.opacity(0.2),radius:1,y:1)
+                          .shadow(color:.black.opacity(0.25),radius:1,y:1)
                   }
-                  .overlay(RoundedRectangle(cornerRadius:14).stroke(.white.opacity(0.75),lineWidth:1))
-                  .shadow(color:.black.opacity(0.35),radius:3,y:3)
+                  .overlay(RoundedRectangle(cornerRadius:15).stroke(.white.opacity(0.8),lineWidth:1))
+                  .shadow(color:.black.opacity(0.4),radius:3,y:3)
               }
           }
 
           struct AppRouter: View {
-              let name: String
+              let name:String
               @Environment(\.dismiss) private var dismiss
 
               var body: some View {
-                  NavigationStack {
+                  VStack(spacing:0) {
+                      HStack {
+                          Button("Домой") { dismiss() }
+                          Spacer()
+                          Text(name).font(.headline)
+                          Spacer()
+                          Text("     ")
+                      }
+                      .foregroundColor(.white)
+                      .padding(.horizontal,14)
+                      .frame(height:46)
+                      .background(LinearGradient(colors:[Color(red:0.48,green:0.68,blue:0.83),Color(red:0.12,green:0.32,blue:0.55)],startPoint:.top,endPoint:.bottom))
+
                       Group {
                           switch name {
                           case "Настройки": SettingsApp()
-                          case "Часы": ClockApp()
                           case "Заметки": NotesApp()
-                          case "Календарь": CalendarApp()
-                          case "Телефон": PhoneApp()
                           case "Сообщения": MessagesApp()
-                          case "Safari": BrowserApp()
-                          case "Фото": PhotosApp()
-                          case "Музыка": MusicApp()
-                          case "App Store": StoreApp()
+                          case "Часы": ClockApp()
+                          case "Календарь": CalendarApp()
                           case "Калькулятор": CalculatorApp()
-                          case "Погода": WeatherApp()
-                          case "Компас": CompassApp()
-                          case "Напоминания": RemindersApp()
-                          case "Почта": MailApp()
-                          case "Камера": CameraApp()
+                          case "HUSS Store": StoreApp()
+                          case "YouTube": WebApp(url:"https://m.youtube.com")
+                          case "TikTok": WebApp(url:"https://www.tiktok.com")
+                          case "Safari": WebApp(url:"https://www.apple.com")
+                          case "Телефон": PhoneApp()
                           default: MiniApp(name:name)
                           }
                       }
-                      .navigationTitle(name)
-                      .navigationBarTitleDisplayMode(.inline)
-                      .toolbar {
-                          ToolbarItem(placement:.topBarLeading) {
-                              Button("Домой") { dismiss() }
-                          }
-                      }
+                      .frame(maxWidth:.infinity,maxHeight:.infinity)
+                      .background(Color(red:0.94,green:0.95,blue:0.97))
                   }
-                  .tint(Color.blue)
+                  .background(.white)
               }
           }
 
@@ -302,8 +313,6 @@ jobs:
               @AppStorage("wifiEnabled") private var wifi = true
               @AppStorage("bluetoothEnabled") private var bluetooth = false
               @AppStorage("airplaneEnabled") private var airplane = false
-              @AppStorage("notificationsEnabled") private var notifications = true
-              @AppStorage("soundsEnabled") private var sounds = true
               @AppStorage("wallpaperStyle") private var wallpaper = 0
 
               var body: some View {
@@ -313,70 +322,14 @@ jobs:
                           Toggle("Wi-Fi (симуляция)",isOn:$wifi)
                           Toggle("Bluetooth (симуляция)",isOn:$bluetooth)
                       }
-                      Section("Уведомления") {
-                          Toggle("Уведомления HUSS 6",isOn:$notifications)
-                          Text("Управляет уведомлениями внутри симулятора.")
-                              .font(.caption).foregroundColor(.secondary)
-                      }
-                      Section("Звуки") {
-                          Toggle("Звуки интерфейса",isOn:$sounds)
-                      }
                       Section("Обои") {
-                          Button("Классические голубые") { wallpaper = 0 }
+                          Button("Голубые") { wallpaper = 0 }
                           Button("Тёмно-синие") { wallpaper = 1 }
                       }
                       Section("Основные") {
                           Label("Об этом устройстве",systemImage:"iphone")
-                          Label("Сброс настроек HUSS",systemImage:"arrow.counterclockwise")
-                      }
-                  }
-                  .listStyle(.insetGrouped)
-              }
-          }
-
-          struct ClockApp: View {
-              @State private var running = false
-              @State private var start = Date()
-              @State private var elapsed = 0.0
-              @State private var timerMinutes = 1
-              @State private var timerRunning = false
-
-              var body: some View {
-                  List {
-                      Section("Мировые часы") {
-                          TimelineView(.periodic(from:.now,by:1)) { context in
-                              VStack(spacing:8) {
-                                  Text(context.date,format:.dateTime.hour().minute().second())
-                                      .font(.system(size:38,weight:.light,design:.rounded))
-                                  Text(context.date,format:.dateTime.weekday(.wide).day().month(.wide))
-                                      .foregroundColor(.secondary)
-                              }
-                              .frame(maxWidth:.infinity)
-                              .padding()
-                          }
-                      }
-                      Section("Секундомер") {
-                          Text(String(format:"%.1f сек",elapsed))
-                              .font(.largeTitle).monospacedDigit()
-                          HStack {
-                              Button(running ? "Стоп" : "Старт") {
-                                  if running {
-                                      elapsed += Date().timeIntervalSince(start)
-                                      running = false
-                                  } else {
-                                      start = Date()
-                                      running = true
-                                  }
-                              }
-                              Spacer()
-                              Button("Сброс") { elapsed = 0; running = false }
-                          }
-                      }
-                      Section("Таймер") {
-                          Stepper("Минут: \(timerMinutes)",value:$timerMinutes,in:1...120)
-                          Button(timerRunning ? "Таймер запущен" : "Запустить таймер") {
-                              timerRunning.toggle()
-                          }
+                          Label("Звуки",systemImage:"speaker.wave.2")
+                          Label("Уведомления",systemImage:"bell")
                       }
                   }
                   .listStyle(.insetGrouped)
@@ -387,7 +340,7 @@ jobs:
               @AppStorage("hussNotes") private var notes = ""
               var body: some View {
                   TextEditor(text:$notes)
-                      .padding(8)
+                      .padding()
                       .overlay(alignment:.topLeading) {
                           if notes.isEmpty {
                               Text("Новая заметка...")
@@ -396,6 +349,62 @@ jobs:
                                   .allowsHitTesting(false)
                           }
                       }
+              }
+          }
+
+          struct MessagesApp: View {
+              @AppStorage("hussMessages") private var saved = "[]"
+              @State private var message = ""
+
+              var messages:[String] {
+                  (try? JSONDecoder().decode([String].self,from:Data(saved.utf8))) ?? []
+              }
+
+              var body: some View {
+                  VStack {
+                      ScrollView {
+                          ForEach(messages.indices,id:\.self) { i in
+                              HStack {
+                                  Spacer()
+                                  Text(messages[i])
+                                      .padding(12)
+                                      .background(Color(red:0.2,green:0.65,blue:0.95))
+                                      .foregroundColor(.white)
+                                      .clipShape(RoundedRectangle(cornerRadius:16))
+                              }
+                              .padding(.horizontal)
+                          }
+                      }
+                      HStack {
+                          TextField("Сообщение",text:$message)
+                              .textFieldStyle(.roundedBorder)
+                          Button("Отпр.") {
+                              guard !message.isEmpty else { return }
+                              var list = messages
+                              list.append(message)
+                              if let data = try? JSONEncoder().encode(list) {
+                                  saved = String(decoding:data,as:UTF8.self)
+                              }
+                              message = ""
+                          }
+                      }
+                      .padding()
+                  }
+              }
+          }
+
+          struct ClockApp: View {
+              var body: some View {
+                  VStack(spacing:12) {
+                      TimelineView(.periodic(from:.now,by:1)) { context in
+                          Text(context.date,format:.dateTime.hour().minute().second())
+                              .font(.system(size:44,weight:.light,design:.rounded))
+                      }
+                      Text(Date.now,format:.dateTime.weekday(.wide).day().month(.wide))
+                          .foregroundColor(.secondary)
+                      Spacer()
+                  }
+                  .padding(.top,45)
               }
           }
 
@@ -409,9 +418,6 @@ jobs:
                       Section("Событие") {
                           TextField("Название события",text:$event)
                       }
-                      Section {
-                          Text(date.formatted(date:.long,time:.omitted))
-                      }
                   }
               }
           }
@@ -420,168 +426,32 @@ jobs:
               @State private var number = ""
               let keys = ["1","2","3","4","5","6","7","8","9","*","0","#"]
               var body: some View {
-                  VStack(spacing:16) {
-                      Text(number).font(.system(size:30,weight:.light)).frame(height:45)
+                  VStack(spacing:12) {
+                      Text(number).font(.largeTitle).frame(height:50)
                       LazyVGrid(columns:Array(repeating:GridItem(.flexible()),count:3),spacing:12) {
                           ForEach(keys,id:\.self) { key in
                               Button { number += key } label: {
-                                  Text(key).font(.system(size:28))
+                                  Text(key).font(.title)
                                       .foregroundColor(.primary)
                                       .frame(width:68,height:58)
-                                      .background(Color(.systemGray5))
+                                      .background(.white)
                                       .clipShape(Circle())
+                                      .shadow(color:.gray.opacity(0.3),radius:2,y:2)
                               }
                           }
                       }
-                      Button {
+                      Button("Позвонить") {
                           if let url = URL(string:"tel://\(number)") {
                               UIApplication.shared.open(url)
                           }
-                      } label: {
-                          Image(systemName:"phone.fill")
-                              .foregroundColor(.white).font(.title)
-                              .frame(width:72,height:55)
-                              .background(.green).clipShape(Capsule())
                       }
-                      Button("Удалить последнюю цифру") {
-                          if !number.isEmpty { number.removeLast() }
-                      }
-                      Spacer()
-                  }
-                  .padding()
-              }
-          }
-
-          struct MessagesApp: View {
-              @AppStorage("hussMessages") private var saved = "[]"
-              @State private var message = ""
-
-              var messages: [String] {
-                  (try? JSONDecoder().decode([String].self,from:Data(saved.utf8))) ?? []
-              }
-
-              var body: some View {
-                  VStack {
-                      ScrollView {
-                          VStack(spacing:12) {
-                              ForEach(messages.indices,id:\.self) { i in
-                                  HStack {
-                                      Spacer()
-                                      Text(messages[i])
-                                          .padding(12)
-                                          .background(Color.blue)
-                                          .foregroundColor(.white)
-                                          .clipShape(RoundedRectangle(cornerRadius:16))
-                                  }
-                              }
-                          }
-                          .padding()
-                      }
-                      HStack {
-                          TextField("Сообщение",text:$message)
-                              .textFieldStyle(.roundedBorder)
-                          Button("Отпр.") {
-                              guard !message.isEmpty else { return }
-                              var updated = messages
-                              updated.append(message)
-                              if let data = try? JSONEncoder().encode(updated) {
-                                  saved = String(decoding:data,as:UTF8.self)
-                              }
-                              message = ""
-                          }
-                      }
+                      .foregroundColor(.white)
                       .padding()
-                  }
-              }
-          }
-
-          struct BrowserApp: View {
-              @State private var address = "https://www.apple.com"
-              @State private var url = URL(string:"https://www.apple.com")!
-
-              var body: some View {
-                  VStack(spacing:8) {
-                      HStack {
-                          TextField("Адрес сайта",text:$address)
-                              .textFieldStyle(.roundedBorder)
-                              .keyboardType(.URL)
-                              .textInputAutocapitalization(.never)
-                          Button("Перейти") {
-                              let text = address.hasPrefix("http") ? address : "https://" + address
-                              if let newURL = URL(string:text) { url = newURL }
-                          }
-                      }
-                      .padding(.horizontal)
-                      WebView(url:url)
-                  }
-              }
-          }
-
-          struct WebView: UIViewRepresentable {
-              let url: URL
-              func makeUIView(context:Context) -> WKWebView {
-                  WKWebView()
-              }
-              func updateUIView(_ view:WKWebView,context:Context) {
-                  if view.url != url {
-                      view.load(URLRequest(url:url))
-                  }
-              }
-          }
-
-          struct PhotosApp: View {
-              @State private var selection: PhotosPickerItem?
-              @State private var image: UIImage?
-
-              var body: some View {
-                  VStack(spacing:20) {
-                      if let image {
-                          Image(uiImage:image)
-                              .resizable().scaledToFit()
-                              .frame(maxHeight:400)
-                      } else {
-                          Image(systemName:"photo.on.rectangle.angled")
-                              .font(.system(size:70)).foregroundColor(.gray)
-                      }
-                      PhotosPicker("Выбрать фотографию",selection:$selection,matching:.images)
+                      .background(.green)
+                      .clipShape(Capsule())
                       Spacer()
                   }
                   .padding()
-                  .onChange(of:selection) { item in
-                      Task {
-                          if let data = try? await item?.loadTransferable(type:Data.self) {
-                              image = UIImage(data:data)
-                          }
-                      }
-                  }
-              }
-          }
-
-          struct MusicApp: View {
-              @State private var playing = false
-              var body: some View {
-                  VStack(spacing:25) {
-                      Spacer()
-                      Image(systemName:"music.note")
-                          .font(.system(size:90))
-                          .foregroundColor(.pink)
-                      Text("Музыка HUSS")
-                          .font(.title2)
-                      Text("Локальный плеер")
-                          .foregroundColor(.secondary)
-                      Button {
-                          playing.toggle()
-                      } label: {
-                          Image(systemName:playing ? "pause.fill" : "play.fill")
-                              .font(.system(size:32))
-                              .foregroundColor(.white)
-                              .frame(width:75,height:75)
-                              .background(.blue).clipShape(Circle())
-                      }
-                      Text(playing ? "Воспроизведение" : "Остановлено")
-                      Spacer()
-                  }
-                  .frame(maxWidth:.infinity)
               }
           }
 
@@ -592,7 +462,7 @@ jobs:
               let keys = ["7","8","9","÷","4","5","6","×","1","2","3","−","0",".","=","+"]
 
               var body: some View {
-                  VStack(spacing:12) {
+                  VStack {
                       Text(display)
                           .font(.system(size:48,weight:.light))
                           .frame(maxWidth:.infinity,alignment:.trailing)
@@ -614,7 +484,7 @@ jobs:
               }
 
               func tap(_ key:String) {
-                  if let value = Double(key) {
+                  if Double(key) != nil {
                       display = display == "0" ? key : display + key
                   } else if key == "." {
                       if !display.contains(".") { display += "." }
@@ -635,156 +505,46 @@ jobs:
               }
           }
 
-          struct WeatherApp: View {
-              var body: some View {
-                  VStack(spacing:15) {
-                      Image(systemName:"cloud.sun.fill")
-                          .font(.system(size:75)).foregroundColor(.blue)
-                      Text("Погода")
-                          .font(.largeTitle)
-                      Text("Для прогноза потребуется подключение к погодному сервису.")
-                          .multilineTextAlignment(.center)
-                          .foregroundColor(.secondary)
-                  }
-                  .padding()
-              }
-          }
-
-          struct CompassApp: View {
-              var body: some View {
-                  VStack(spacing:20) {
-                      Image(systemName:"safari.fill")
-                          .font(.system(size:130))
-                          .foregroundColor(.red)
-                      Text("Компас HUSS")
-                          .font(.title)
-                      Text("Демонстрационный компас")
-                          .foregroundColor(.secondary)
-                  }
-              }
-          }
-
-          struct RemindersApp: View {
-              @AppStorage("hussReminders") private var reminders = ""
-              var body: some View {
-                  TextEditor(text:$reminders)
-                      .padding()
-                      .overlay(alignment:.topLeading) {
-                          if reminders.isEmpty {
-                              Text("Новая задача...")
-                                  .foregroundColor(.secondary)
-                                  .padding(.top,16).padding(.leading,12)
-                                  .allowsHitTesting(false)
-                          }
-                      }
-              }
-          }
-
-          struct MailApp: View {
-              var body: some View {
-                  VStack(spacing:15) {
-                      Image(systemName:"envelope.fill")
-                          .font(.system(size:65)).foregroundColor(.blue)
-                      Text("Почта HUSS")
-                          .font(.title)
-                      Text("Подключение настоящего почтового аккаунта пока не настроено.")
-                          .multilineTextAlignment(.center)
-                          .foregroundColor(.secondary)
-                  }
-                  .padding()
-              }
-          }
-
-          struct CameraApp: View {
-              var body: some View {
-                  VStack(spacing:15) {
-                      Image(systemName:"camera.fill")
-                          .font(.system(size:70)).foregroundColor(.gray)
-                      Text("Камера")
-                          .font(.title)
-                      Text("Доступ к камере будет добавлен отдельно с системным разрешением.")
-                          .multilineTextAlignment(.center)
-                          .foregroundColor(.secondary)
-                  }
-                  .padding()
-              }
-          }
-
-          struct StoreItem: Identifiable {
-              let name:String
-              let symbol:String
-              let description:String
-              var id:String { name }
-          }
-
           struct StoreApp: View {
               @AppStorage("installedHUSSApps") private var installedData = "[]"
-              @State private var search = ""
-              @State private var onlineResults: [AppleResult] = []
-              @State private var searching = false
 
               let catalog = [
-                  StoreItem(name:"Калькулятор",symbol:"plus.forwardslash.minus",description:"Калькулятор HUSS"),
-                  StoreItem(name:"Компас",symbol:"location.north.fill",description:"Компас в стиле iOS 6"),
-                  StoreItem(name:"Погода",symbol:"cloud.sun.fill",description:"Погодный экран"),
-                  StoreItem(name:"Напоминания",symbol:"checkmark",description:"Список задач"),
-                  StoreItem(name:"Часы",symbol:"clock.fill",description:"Часы и секундомер")
+                  ("YouTube","play.rectangle.fill","Видео и каналы"),
+                  ("TikTok","music.note","Короткие видео"),
+                  ("Калькулятор","plus.forwardslash.minus","Калькулятор"),
+                  ("Часы","clock.fill","Часы и время"),
+                  ("Заметки","note.text","Заметки")
               ]
 
-              var installed: [String] {
+              var installed:[String] {
                   (try? JSONDecoder().decode([String].self,from:Data(installedData.utf8))) ?? []
-              }
-
-              var filtered: [StoreItem] {
-                  search.isEmpty ? catalog : catalog.filter {
-                      $0.name.localizedCaseInsensitiveContains(search)
-                  }
               }
 
               var body: some View {
                   List {
-                      Section("Приложения HUSS") {
-                          ForEach(filtered) { item in
+                      Section("HUSS Store") {
+                          ForEach(catalog,id:\.0) { item in
                               HStack(spacing:12) {
-                                  Image(systemName:item.symbol)
+                                  Image(systemName:item.1)
                                       .font(.title2)
                                       .foregroundColor(.blue)
                                       .frame(width:42,height:42)
-                                      .background(Color.blue.opacity(0.12))
-                                      .clipShape(RoundedRectangle(cornerRadius:10))
                                   VStack(alignment:.leading) {
-                                      Text(item.name)
-                                      Text(item.description)
-                                          .font(.caption).foregroundColor(.secondary)
+                                      Text(item.0)
+                                      Text(item.2).font(.caption).foregroundColor(.secondary)
                                   }
                                   Spacer()
-                                  Button(installed.contains(item.name) ? "Установлено" : "Загрузить") {
-                                      install(item.name)
+                                  Button(installed.contains(item.0) ? "Есть" : "Установить") {
+                                      install(item.0)
                                   }
-                                  .font(.caption)
-                                  .disabled(installed.contains(item.name))
+                                  .disabled(installed.contains(item.0))
                               }
                           }
                       }
-
-                      Section("Поиск в App Store Apple") {
-                          TextField("Название приложения",text:$search)
-                              .textInputAutocapitalization(.never)
-                          Button(searching ? "Поиск..." : "Искать в интернете") {
-                              Task { await searchApple() }
-                          }
-                          ForEach(onlineResults) { result in
-                              VStack(alignment:.leading,spacing:4) {
-                                  Text(result.trackName ?? "Приложение")
-                                  Text(result.sellerName ?? "")
-                                      .font(.caption).foregroundColor(.secondary)
-                                  if let url = result.trackViewUrl,
-                                     let link = URL(string:url) {
-                                      Link("Страница в App Store",destination:link)
-                                          .font(.caption)
-                                  }
-                              }
-                          }
+                      Section {
+                          Text("YouTube и TikTok открываются внутри HUSS через интернет. Это веб-версии, не установка настоящих IPA.")
+                              .font(.caption)
+                              .foregroundColor(.secondary)
                       }
                   }
                   .listStyle(.insetGrouped)
@@ -797,53 +557,37 @@ jobs:
                       installedData = String(decoding:data,as:UTF8.self)
                   }
               }
+          }
 
-              func searchApple() async {
-                  guard !search.isEmpty else { return }
-                  searching = true
-                  defer { searching = false }
-                  var components = URLComponents(string:"https://itunes.apple.com/search")
-                  components?.queryItems = [
-                      URLQueryItem(name:"term",value:search),
-                      URLQueryItem(name:"entity",value:"software"),
-                      URLQueryItem(name:"limit",value:"15")
-                  ]
-                  guard let url = components?.url else { return }
-                  do {
-                      let (data,_) = try await URLSession.shared.data(from:url)
-                      onlineResults = (try JSONDecoder().decode(AppleResponse.self,from:data)).results
-                  } catch {
-                      onlineResults = []
-                  }
+          struct WebApp: View {
+              let url:String
+              var body: some View {
+                  BrowserView(url:URL(string:url)!)
+                      .ignoresSafeArea(edges:.bottom)
               }
           }
 
-          struct AppleResponse: Decodable {
-              let results:[AppleResult]
-          }
-
-          struct AppleResult: Decodable, Identifiable {
-              let trackId:Int?
-              let trackName:String?
-              let sellerName:String?
-              let trackViewUrl:String?
-              var id:Int { trackId ?? trackName?.hashValue ?? 0 }
+          struct BrowserView: UIViewRepresentable {
+              let url:URL
+              func makeUIView(context:Context) -> WKWebView {
+                  let view = WKWebView()
+                  view.load(URLRequest(url:url))
+                  return view
+              }
+              func updateUIView(_ view:WKWebView,context:Context) {}
           }
 
           struct MiniApp: View {
               let name:String
-              @AppStorage("hussMiniAppData") private var data = ""
               var body: some View {
-                  VStack(spacing:20) {
+                  VStack(spacing:18) {
                       Image(systemName:"app.fill")
-                          .font(.system(size:70)).foregroundColor(.blue)
+                          .font(.system(size:70))
+                          .foregroundColor(.blue)
                       Text(name).font(.largeTitle)
-                      Text("Мини-приложение HUSS 6")
+                      Text("Приложение HUSS 6")
                           .foregroundColor(.secondary)
-                      Text("Это приложение работает внутри симулятора.")
-                          .multilineTextAlignment(.center)
                   }
-                  .padding()
               }
           }
           EOF
